@@ -70,6 +70,14 @@ export async function fetchNaverUsdKrw() {
 
 // 종목의 네이버 코드 해석 (캐시). 반환 { code, domestic } | null
 const codeCache = new Map()
+// Worker(isolate 메모리 비영속)용 — KV에 저장/복원해 자동완성 재해석 호출을 줄인다.
+export function seedCodeCache(obj) {
+  if (!obj) return
+  for (const [k, v] of Object.entries(obj)) if (!codeCache.has(k)) codeCache.set(k, v)
+}
+export function dumpCodeCache() {
+  return Object.fromEntries(codeCache)
+}
 export async function resolveCode(stock) {
   if (codeCache.has(stock.symbol)) return codeCache.get(stock.symbol)
   // 명시적 override 우선

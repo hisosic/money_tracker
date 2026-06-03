@@ -1,0 +1,27 @@
+# Cloudflare Worker — Global Money Tracker
+#   정적 프론트(dist) = Assets 바인딩, /api/* = Worker(KV 캐시), cron = 데이터 갱신
+name = "money-tracker"
+main = "worker/index.js"
+compatibility_date = "2026-05-01"
+compatibility_flags = ["nodejs_compat"]
+account_id = "2c27628167663715d7e7ba2b0481be37"
+workers_dev = true
+
+# 커스텀 도메인 — 배포 시 자동으로 DNS 연결 (토큰에 zone 권한 필요)
+routes = [{ pattern = "gmt.bom.ai.kr", custom_domain = true }]
+
+[assets]
+directory = "./dist"
+binding = "ASSETS"
+not_found_handling = "single-page-application"
+run_worker_first = ["/api/*"]
+
+[triggers]
+crons = ["*/5 * * * *"]
+
+[[kv_namespaces]]
+binding = "KV"
+id = "9e85102747ca43c18b2073d81024b5ce"
+
+[observability]
+enabled = true

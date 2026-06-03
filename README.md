@@ -67,6 +67,22 @@ npm run build   # 프론트엔드를 dist/ 로 빌드
 npm start       # Express가 API + 정적 파일 서빙 (http://localhost:8787)
 ```
 
+## Cloudflare Workers 배포
+
+Express 와 동일한 로직(`server/core.js`)을 공유하는 Worker(`worker/index.js`)가 포함되어 있습니다.
+정적 프론트는 Assets 바인딩, `/api/*` 는 KV 캐시, 데이터는 cron(5분)으로 갱신됩니다.
+
+```bash
+# 로컬에서 직접 배포 (CLOUDFLARE_API_TOKEN 필요)
+npm run deploy
+```
+
+GitHub Actions 자동 배포 (`.github/workflows/deploy.yml`) — main push 시 배포:
+1. repo Secrets 에 `CLOUDFLARE_API_TOKEN`(Workers·KV·Zone 권한, **IP 제한 없이** 발급), `CLOUDFLARE_ACCOUNT_ID` 등록
+2. KV 네임스페이스(`MONEY_TRACKER_KV`)는 워크플로가 자동 생성/연결
+3. 커스텀 도메인 `gmt.bom.ai.kr` 은 `wrangler.toml` routes 로 배포 시 자동 연결 (토큰에 zone 권한 필요)
+4. 수동 갱신: `wrangler secret put REFRESH_KEY` 후 `GET /api/__refresh?key=<값>`
+
 ## API
 
 | 엔드포인트 | 설명 |

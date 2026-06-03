@@ -1,0 +1,46 @@
+# main 에 push 하면 Cloudflare Worker 로 자동 배포.
+#   필요한 GitHub Secrets:
+#     CLOUDFLARE_API_TOKEN   — Workers/KV/Zone 권한 토큰 (IP 제한 없어야 함 — GitHub 러너 IP는 가변)
+#     CLOUDFLARE_ACCOUNT_ID  — 대상 계정 ID
+name: Deploy to Cloudflare Workers
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    env:
+      CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+      CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+          cache: npm
+
+      - name: Install deps
+        run: npm ci
+
+      - name: Build frontend
+        run: npm run build
+
+      # KV 네임스페이스 보장 — 없으면 생성하고 wrangler.toml 의 id 를 실제 값으로 교체
+      - name: Ensure KV namespace
+        run: |
+          set -e
+          LIST=$(npx wrangler kv namespace list 2>/dev/null || echo "[]")
+          ID=$(echo "$LIST" | grep -B1 '"title": "MONEY_TRACKER_KV"' | grep -o '[a-f0-9]\{32\}' | head -1 || true)
+          if [ -z "$ID" ]; then
+            CREATED=$(npx wrangler kv namespace create MONEY_TRACKER_KV)
+            ID=$(echo "$CREATED" | grep -o '[a-f0-9]\{32\}' | head -1)
+          fi
+          echo "KV namespace id: $ID"
+          sed -i "s/^id = \"[a-f0-9]*\"/id = \"$ID\"/" wrangler.toml
+
+      - name: Deploy
+        run: npx wrangler deploy
